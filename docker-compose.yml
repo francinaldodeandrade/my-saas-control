@@ -1,0 +1,90 @@
+
+
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: saasdev-postgres
+
+    environment:
+      POSTGRES_DB: saasdev
+      POSTGRES_USER: saasdev
+      POSTGRES_PASSWORD: saasdev
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - saasdev
+
+  redis:
+    image: redis:7-alpine
+
+    container_name: saasdev-redis
+
+    ports:
+      - "6379:6379"
+
+    volumes:
+      - redis_data:/data
+
+    networks:
+      - saasdev
+
+  api:
+    build:
+      context: ./apps/api
+
+    container_name: saasdev-api
+
+    ports:
+      - "3000:3000"
+
+    depends_on:
+      - postgres
+      - redis
+
+    networks:
+      - saasdev
+
+  frontend:
+    build:
+      context: ./apps/frontend
+
+    container_name: saasdev-frontend
+
+    ports:
+      - "5173:5173"
+
+    networks:
+      - saasdev
+
+  nginx:
+    image: nginx:alpine
+
+    container_name: saasdev-nginx
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+
+    depends_on:
+      - api
+      - frontend
+
+    networks:
+      - saasdev
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  saasdev:
+    driver: bridge      

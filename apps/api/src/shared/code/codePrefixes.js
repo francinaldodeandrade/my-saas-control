@@ -1,0 +1,23 @@
+module.exports = {
+
+  CUSTOMER: "CUS",
+
+  SUPPLIER: "SUP",
+
+  PRODUCT: "PRD",
+
+  PURCHASE_ORDER: "PO",
+
+  SALES_ORDER: "SO",
+
+  ACCOUNTS_PAYABLE: "AP",
+
+  ACCOUNTS_RECEIVABLE: "AR",
+
+  PRODUCTION_ORDER: "MO",
+
+  SERVICE_ORDER: "OS",
+
+  INVOICE: "INV",
+
+};

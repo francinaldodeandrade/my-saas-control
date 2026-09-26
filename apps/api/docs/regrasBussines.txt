@@ -1,0 +1,17 @@
+1. Estoque só pode ser abastecido por Compra.
+
+2. Compras podem abastecer:
+   - Matéria Prima
+   - Produto Acabado
+
+3. O tipo do produto define o destino.
+
+4. O tipo do warehouse define o armazenamento.
+
+5. O tenant define as permissões.
+
+6. Toda movimentação deve possuir referência.
+
+7. Nenhum movimento de estoque pode ocorrer sem rastreabilidade.
+
+8. Processos de estoque são idempotentes.
