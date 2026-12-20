@@ -1,10 +1,5 @@
-require("dotenv").config();
-
 const express = require("express");
-
-const authRoutes = require(
-  "./modules/identity/auth/routes/auth.routes"
-);
+const cors = require("cors");
 
 const customerRoutes = require(
   "./modules/crm/customers/routes/customer.routes"
@@ -83,7 +78,36 @@ const salesOrderRoutes =
     "./modules/sales/sales-orders/routes/sales-order.routes"
   );  
 
+
+const authRoutes = require(
+  "./modules/identity/auth/routes/auth.routes"
+);
+
+const dashboardRoutes = require(
+    "./modules/dashboard/routes/dashboard.routes"
+  );
+
 const app = express();
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5174",
+      "http://localhost:5173"
+    ],
+    credentials: true,
+  })
+);
+
+console.log("APP CARREGADO");
+
+
+app.get("/teste-rota", (req, res) => {
+  res.json({
+    ok: true
+  });
+});
+
 
 app.use(express.json());
 
@@ -101,7 +125,16 @@ app.get("/health", (req, res) => {
 |--------------------------------------------------------------------------
 */
 
-app.use("/auth", authRoutes);
+ app.use("/auth", authRoutes);
+// app.post(
+//   "/auth/login",
+//   (req, res) => {
+//     return res.json({
+//       ok: true,
+//       direct: true
+//     });
+//   }
+// );
 
 /*
 |--------------------------------------------------------------------------
@@ -116,6 +149,8 @@ app.use("/suppliers", supplierRoutes);
 app.use("/contacts", contactRoutes);
 
 app.use("/addresses", addressRoutes);
+
+// app.use("/dashboard", dashboardRoutes);
 
 /*
 |--------------------------------------------------------------------------
@@ -146,7 +181,6 @@ app.use("/jobs", jobRoutes);
 
 app.use( "/purchase-orders", purchaseOrderRoutes);
 
-app.use(errorMiddleware);
 
 app.use("/stock-adjustments", stockAdjustmentRoutes);
 
@@ -155,5 +189,7 @@ app.use("/stock-transfers", stockTransferRoutes);
 app.use("/inventory-counts", inventoryCountRoutes);
 
 app.use("/sales-orders", salesOrderRoutes);
+
+app.use(errorMiddleware);
 
 module.exports = app;

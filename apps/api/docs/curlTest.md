@@ -4,6 +4,11 @@ find src/modules/inventory -type f | grep adjustment
 find src/modules/inventory -type f | grep transfer
 find src/modules/inventory -type f | grep inventory
 
+# Testar o worker
+docker logs -f saasdev-worker
+
+# Rota de depuração
+http://localhost:3000/admin/queues
 
 # adquirir token
 1. Login
@@ -17,7 +22,7 @@ find src/modules/inventory -type f | grep inventory
 
 verificação de Login
 curl http://localhost:3000/auth/me \
--H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OTE5ZDk5ZC1jNjZiLTQ5YmYtYTlhZC00Mjc0M2YzM2EwNDAiLCJ0ZW5hbnRJZCI6IjVlOGUyNjk1LWQ1OTYtNDkwZi04YWI0LTQ1Mzg3ZjVhN2E0YSIsInJvbGVJZCI6IjM3ZjY5NWI1LWMwMzgtNDdkNS1iNDM3LWM4MWIzZmU4OGJiNSIsImVtYWlsIjoiYWRtaW5Ac2Fhc2Rldi5sb2NhbCIsImlhdCI6MTc4OTMxNzM3OCwiZXhwIjoxNzg5NDAzNzc4fQ.ltznMYfqw85fl6M90iQHdHbuaU6c0sp_82Ght4bhJaU"
+-H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OTE5ZDk5ZC1jNjZiLTQ5YmYtYTlhZC00Mjc0M2YzM2EwNDAiLCJ0ZW5hbnRJZCI6IjVlOGUyNjk1LWQ1OTYtNDkwZi04YWI0LTQ1Mzg3ZjVhN2E0YSIsInJvbGVJZCI6IjM3ZjY5NWI1LWMwMzgtNDdkNS1iNDM3LWM4MWIzZmU4OGJiNSIsImVtYWlsIjoiYWRtaW5Ac2Fhc2Rldi5sb2NhbCIsImlhdCI6MTc5NzExMzEyMSwiZXhwIjoxNzk3MTk5NTIxfQ.Vb0jnSgb7MNKQczWMgdNbfQpGw2Na6Y-On1CTB-u64s"
 
 2. criar cliente
 

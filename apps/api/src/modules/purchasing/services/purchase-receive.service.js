@@ -1,220 +1,204 @@
-// const prisma = require(
-//   "../../../infrastructure/prisma/client"
-// );
-
-// async function receivePurchase(
-//   payload
-// ) {
-
-//   const order =
-//     await prisma.purchaseOrder.findUnique({
-
-//       where: {
-//         id:
-//           payload.purchaseOrderId,
-//       },
-
-//       include: {
-//         items: true,
-//       },
-
-//     });
-
-//   if (!order) {
-//     return;
-//   }
-
-//   for (
-//     const item of order.items
-//   ) {
-
-//     const warehouse =
-//       await prisma.warehouse.findFirst({
-
-//         where: {
-//           tenantId:
-//             payload.tenantId,
-//         },
-
-//       });
-
-//     if (!warehouse) {
-
-//       throw new Error(
-//         "Nenhum depósito encontrado"
-//       );
-
-//     }
-
-//     await prisma.stockMovement.create({
-
-//       data: {
-
-//         tenantId:
-//           payload.tenantId,
-
-//         productId:
-//           item.productId,
-
-//         warehouseId:
-//           warehouse.id,
-
-//         referenceType:
-//           "PURCHASE_ORDER",
-
-//         referenceId:
-//           order.id,
-
-//         type:
-//           "IN",
-
-//         quantity:
-//           Number(
-//             item.quantity
-//           ),
-
-//         notes:
-//           `Recebimento ${order.code}`,
-
-//       },
-
-//     });
-
-//   }
-
-//   await prisma.purchaseOrder.update({
-
-//     where: {
-//       id: order.id,
-//     },
-
-//     data: {
-//       status:
-//         "RECEIVED",
-//     },
-
-//   });
-
-// }
-
-// module.exports = {
-//   receivePurchase,
-// };
+const { Prisma } = require("@prisma/client");
 
 const prisma = require(
   "../../../infrastructure/prisma/client"
 );
 
-async function receivePurchase(
-  payload
-) {
+const {
+  registerMovement,
+} = require(
+  "../../inventory/stock-movements/services/stock-ledger.service"
+);
 
-  console.log(
-    "🔥 receivePurchase iniciado",
-    payload
-  );
+async function receivePurchase(payload) {
+  const {
+    tenantId,
+    purchaseOrderId,
+  } = payload || {};
 
-  const order =
-    await prisma.purchaseOrder.findUnique({
-      where: {
-        id: payload.purchaseOrderId,
-      },
-
-      include: {
-        items: true,
-      },
-    });
-
-  console.log(
-    "📄 Pedido encontrado:",
-    order?.code
-  );
-
-  if (!order) {
-
-    console.log(
-      "❌ Pedido não encontrado"
+  if (!tenantId || !purchaseOrderId) {
+    throw new Error(
+      "Tenant e pedido de compra são obrigatórios"
     );
-
-    return;
   }
 
-  for (const item of order.items) {
+  const maxAttempts = 3;
 
-    console.log(
-      "📦 Processando item:",
-      item.productId
-    );
+  for (
+    let attempt = 1;
+    attempt <= maxAttempts;
+    attempt++
+  ) {
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const order =
+            await tx.purchaseOrder.findFirst({
+              where: {
+                id: purchaseOrderId,
+                tenantId,
+              },
 
-    const warehouse =
-      await prisma.warehouse.findFirst({
-        where: {
-          tenantId: payload.tenantId,
-        },
-      });
+              include: {
+                items: true,
+              },
+            });
 
-    console.log(
-      "🏢 Depósito:",
-      warehouse?.code
-    );
+          if (!order) {
+            throw new Error(
+              "Pedido de compra não encontrado"
+            );
+          }
 
-    if (!warehouse) {
-      throw new Error(
-        "Nenhum depósito encontrado"
-      );
-    }
+          // Proteção adicional contra reprocessamento
+          if (order.status === "RECEIVED") {
+            return {
+              success: true,
+              alreadyReceived: true,
+              purchaseOrderId: order.id,
+            };
+          }
 
-    const movement =
-      await prisma.stockMovement.create({
-        data: {
+          if (order.status !== "APPROVED") {
+            throw new Error(
+              "Somente pedidos aprovados podem ser recebidos"
+            );
+          }
 
-          tenantId:
-            payload.tenantId,
+          if (!order.items.length) {
+            throw new Error(
+              "Pedido não possui itens"
+            );
+          }
 
-          productId:
-            item.productId,
+          // Compatibilidade com o recebimento atual:
+          // seleciona um depósito ativo do tenant.
+          const warehouse =
+            await tx.warehouse.findFirst({
+              where: {
+                tenantId,
+                active: true,
+              },
 
-          warehouseId:
-            warehouse.id,
+              orderBy: {
+                code: "asc",
+              },
+            });
 
-          referenceType:
-            "PURCHASE_ORDER",
+          if (!warehouse) {
+            throw new Error(
+              "Nenhum depósito ativo encontrado"
+            );
+          }
 
-          referenceId:
-            order.id,
+          const movements = [];
 
-          type:
-            "IN",
-
-          quantity:
-            Number(
+          for (const item of order.items) {
+            const quantity = Number(
               item.quantity
-            ),
+            );
 
-          notes:
-            `Recebimento ${order.code}`,
+            if (
+              !Number.isFinite(quantity) ||
+              quantity <= 0
+            ) {
+              throw new Error(
+                "Quantidade inválida no pedido"
+              );
+            }
+
+            const product =
+              await tx.product.findFirst({
+                where: {
+                  id: item.productId,
+                  tenantId,
+                },
+              });
+
+            if (!product) {
+              throw new Error(
+                `Produto não encontrado: ${item.productId}`
+              );
+            }
+
+            const movement =
+              await registerMovement(tx, {
+                tenantId,
+
+                productId: item.productId,
+
+                warehouseId: warehouse.id,
+
+                type: "IN",
+
+                quantity,
+
+                referenceType: "PURCHASE_ORDER",
+
+                referenceId: order.id,
+
+                notes: `Recebimento ${order.code}`,
+              });
+
+            movements.push(movement);
+          }
+
+          // Atualizar status dentro da mesma transação
+          const result =
+            await tx.purchaseOrder.updateMany({
+              where: {
+                id: order.id,
+                tenantId,
+                status: "APPROVED",
+              },
+
+              data: {
+                status: "RECEIVED",
+              },
+            });
+
+          if (result.count !== 1) {
+            throw new Error(
+              "Pedido alterado durante o recebimento"
+            );
+          }
+
+          return {
+            success: true,
+            alreadyReceived: false,
+
+            purchaseOrderId: order.id,
+            code: order.code,
+            status: "RECEIVED",
+
+            warehouseId: warehouse.id,
+
+            movementsCreated: movements.length,
+          };
         },
-      });
+        {
+          isolationLevel:
+            Prisma.TransactionIsolationLevel.Serializable,
 
-    console.log(
-      "✅ Movimento criado:",
-      movement.id
-    );
+          maxWait: 10000,
+          timeout: 30000,
+        }
+      );
+    } catch (error) {
+      if (
+        error.code === "P2034" &&
+        attempt < maxAttempts
+      ) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, 100 * attempt)
+        );
+
+        continue;
+      }
+
+      throw error;
+    }
   }
-
-  await prisma.purchaseOrder.update({
-    where: {
-      id: order.id,
-    },
-
-    data: {
-      status: "RECEIVED",
-    },
-  });
-
-  console.log(
-    "✅ Pedido atualizado para RECEIVED"
-  );
 }
 
 module.exports = {

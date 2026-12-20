@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -98,18 +99,22 @@ model Tenant {
   branches Branch[]
   users    User[]
 
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  customers      Customer[]
-  suppliers      Supplier[]
-  contacts       Contact[]
-  addresses      Address[]
-  categories     Category[]
-  units          UnitOfMeasure[]
-  products       Product[]
-  warehouses     Warehouse[]
-  stockMovements StockMovement[]
-  tenantSettings TenantSettings?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  customers         Customer[]
+  suppliers         Supplier[]
+  contacts          Contact[]
+  addresses         Address[]
+  categories        Category[]
+  units             UnitOfMeasure[]
+  products          Product[]
+  warehouses        Warehouse[]
+  stockMovements    StockMovement[]
+  stockBalances     StockBalance[]
+  stockTransfers    StockTransfer[]
+  inventoryCounts   InventoryCount[]
+  stockReservations StockReservation[]
+  tenantSettings    TenantSettings?
 
   @@map("tenants")
 }
@@ -343,8 +348,8 @@ model Customer {
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
-  contacts  Contact[]
-  addresses Address[]
+  contacts    Contact[]
+  addresses   Address[]
   salesOrders SalesOrder[]
 
   createdAt DateTime @default(now())
@@ -529,11 +534,15 @@ model Product {
 
   unit UnitOfMeasure @relation(fields: [unitId], references: [id])
 
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  stockMovements StockMovement[]
-  purchaseItems  PurchaseItem[]
-  salesOrderItems SalesOrderItem[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  stockMovements    StockMovement[]
+  purchaseItems     PurchaseItem[]
+  salesOrderItems   SalesOrderItem[]
+  stockBalances     StockBalance[]
+  transferItems     StockTransferItem[]
+  inventoryItems    InventoryCountItem[]
+  stockReservations StockReservation[]
 
   @@unique([tenantId, sequence])
   @@unique([tenantId, code])
@@ -557,6 +566,18 @@ model Warehouse {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   movements StockMovement[]
+
+  locations WarehouseLocation[]
+
+  stockBalances StockBalance[]
+
+  originTransfers StockTransfer[] @relation("transfer_origin")
+
+  destinationTransfers StockTransfer[] @relation("transfer_destination")
+
+  inventoryCounts InventoryCount[]
+
+  stockReservations StockReservation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -590,6 +611,18 @@ model StockMovement {
   product Product @relation(fields: [productId], references: [id])
 
   warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  reversedFromId String?
+
+  batchNumber String?
+
+  manufacturingDate DateTime?
+
+  expirationDate DateTime?
+
+  reversedFrom StockMovement? @relation("movement_reversal", fields: [reversedFromId], references: [id])
+
+  reversalMovements StockMovement[] @relation("movement_reversal")
 
   createdAt DateTime @default(now())
 
@@ -685,11 +718,14 @@ model PurchaseItem {
 
   product Product @relation(fields: [productId], references: [id])
 
+  receivedQuantity Decimal @default(0)
+
+  pendingQuantity Decimal @default(0)
+
   @@map("purchase_items")
 }
 
 model SalesOrder {
-
   id String @id @default(uuid())
 
   tenantId String
@@ -708,21 +744,20 @@ model SalesOrder {
 
   totalAmount Decimal @default(0)
 
-  customer Customer @relation( fields: [customerId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
 
   items SalesOrderItem[]
 
   createdAt DateTime @default(now())
 
-  updatedAt DateTime @updatedAt
+  updatedAt         DateTime           @updatedAt
+  stockReservations StockReservation[]
 
   @@index([tenantId])
-
   @@map("sales_orders")
 }
 
 model SalesOrderItem {
-
   id String @id @default(uuid())
 
   salesOrderId String
@@ -737,9 +772,174 @@ model SalesOrderItem {
 
   salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id])
 
-  product Product @relation( fields: [productId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  shippedQuantity Decimal @default(0)
+
+  pendingQuantity Decimal @default(0)
 
   @@map("sales_order_items")
+}
+
+model StockBalance {
+  id String @id @default(uuid())
+
+  tenantId String
+
+  productId String
+
+  warehouseId String
+
+  quantity Float @default(0)
+
+  reservedQuantity Float @default(0)
+
+  availableQuantity Float @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  product Product @relation(fields: [productId], references: [id])
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, productId, warehouseId])
+  @@index([tenantId])
+  @@map("stock_balances")
+}
+
+model StockTransfer {
+  id String @id @default(uuid())
+
+  tenantId String
+
+  sequence Int
+
+  code String
+
+  originWarehouseId String
+
+  destinationWarehouseId String
+
+  status TransferStatus
+
+  notes String?
+
+  items StockTransferItem[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  originWarehouse Warehouse @relation("transfer_origin", fields: [originWarehouseId], references: [id])
+
+  destinationWarehouse Warehouse @relation("transfer_destination", fields: [destinationWarehouseId], references: [id])
+  tenant               Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@map("stock_transfers")
+}
+
+model StockTransferItem {
+  id String @id @default(uuid())
+
+  transferId String
+
+  productId String
+
+  quantity Float
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id])
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("stock_transfer_items")
+}
+
+model InventoryCount {
+  id String @id @default(uuid())
+
+  tenantId String
+
+  warehouseId String
+
+  status InventoryStatus
+
+  notes String?
+
+  items InventoryCountItem[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("inventory_counts")
+}
+
+model InventoryCountItem {
+  id String @id @default(uuid())
+
+  inventoryId String
+
+  productId String
+
+  systemQuantity Float
+
+  countedQuantity Float
+
+  difference Float
+
+  inventory InventoryCount @relation(fields: [inventoryId], references: [id])
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("inventory_count_items")
+}
+
+model StockReservation {
+  id String @id @default(uuid())
+
+  tenantId String
+
+  productId String
+
+  salesOrderId String
+
+  warehouseId String
+
+  quantity Float
+
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  product Product @relation(fields: [productId], references: [id])
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id])
+
+  @@map("stock_reservations")
+}
+
+model WarehouseLocation {
+  id String @id @default(uuid())
+
+  warehouseId String
+
+  code String
+
+  description String?
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@map("warehouse_locations")
 }
 
 enum UserType {
@@ -762,8 +962,18 @@ enum SessionStatus {
 
 enum MovementType {
   IN
+
   OUT
+
   ADJUSTMENT
+
+  TRANSFER_IN
+
+  TRANSFER_OUT
+
+  RECEIPT_REVERSAL
+
+  SHIPMENT_REVERSAL
 }
 
 enum ProductType {
@@ -783,6 +993,7 @@ enum PurchaseStatus {
   DRAFT
   APPROVED
   RECEIVED
+  PARTIALLY_RECEIVED
   CANCELED
 }
 
@@ -790,5 +1001,26 @@ enum SalesOrderStatus {
   DRAFT
   APPROVED
   SHIPPED
+  PARTIALLY_SHIPPED
   CANCELED
+}
+
+enum TransferStatus {
+  DRAFT
+
+  IN_TRANSIT
+
+  RECEIVED
+
+  CANCELED
+}
+
+enum InventoryStatus {
+  OPEN
+
+  COUNTING
+
+  CLOSED
+
+  POSTED
 }

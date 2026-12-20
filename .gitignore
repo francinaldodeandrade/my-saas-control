@@ -1,0 +1,26 @@
+# Credenciais
+.env
+.env.*
+!.env.example
+
+# Dependências
+node_modules/
+
+# Backups e bancos
+backups/
+*.dump
+*.backup
+*.sql.gz
+
+# Builds
+dist/
+build/
+coverage/
+.cache/
+
+# Logs
+*.log
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

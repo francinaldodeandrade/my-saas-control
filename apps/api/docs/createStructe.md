@@ -1,3 +1,9 @@
+# Árvore de diretórios
+find src/modules/inventory -type f
+
+grep -R -n "stock-balance.routes" src
+
+# Criar Estrutura back-end
 mkdir -p src/modules/crm/customers
 
 mkdir -p src/modules/crm/customers/controllers

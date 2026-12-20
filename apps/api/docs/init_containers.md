@@ -1,10 +1,33 @@
 # iniciar meus containers
+docker start saasdev-api 
+docker start saasdev-frontend 
+docker start saasdev-nginx 
+docker start saasdev-redis 
+docker start saasdev-worker
+docker start saasdev-postgres
+docker start postgres
 
-docker start saasdev-api saasdev-frontend saasdev-nginx saasdev-redis
+# recriar imagem dos containers
+docker build -t saas-dev-api .
+docker compose up -d
+
+# Derrubar container
+docker compose down
+
+# Recriar container
+docker compose build api --no-cache
+docker compose up -d
+
+# subir o container postgress
+docker start saasdev-postgres
+docker start postgres
 
 # entrar no banco
 
 docker exec -it saasdev-postgres psql -U saasdev -d saasdev
+
+# Verificar arquivo no container
+docker exec saasdev-api ls scripts/inventory
 
 # teste de saída
 
@@ -191,3 +214,9 @@ SET "allowRawMaterialPurchase" = true;
 
 UPDATE tenant_settings
 SET "allowRawMaterialPurchase" = false;
+
+# Atualizar no banco manualmente
+UPDATE purchase_orders
+SET status = 'RECEIVED'
+WHERE id =
+'d25c81ff-7afa-4a63-bf4e-8110de1f4615';

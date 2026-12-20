@@ -127,4 +127,11 @@ const worker = new Worker(
 
 bindWorkerEvents(worker);
 
+setInterval(() => {
+  console.log(
+    "💓 Stock Worker Alive",
+    new Date().toISOString()
+  );
+}, 60000);
+
 module.exports = worker;

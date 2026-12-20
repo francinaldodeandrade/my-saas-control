@@ -21,3 +21,34 @@ console.log(
 console.log(
   "🚀 Workers iniciados com sucesso"
 );
+
+process.on(
+  "uncaughtException",
+  error => {
+    console.error(
+      "❌ Uncaught Exception",
+      error
+    );
+  }
+);
+
+process.on(
+  "unhandledRejection",
+  error => {
+    console.error(
+      "❌ Unhandled Rejection",
+      error
+    );
+  }
+);
+
+process.on(
+  "SIGTERM",
+  () => {
+    console.log(
+      "🛑 Worker finalizado"
+    );
+
+    process.exit(0);
+  }
+);
