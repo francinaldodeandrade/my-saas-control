@@ -24,3 +24,25 @@ coverage/
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Dependências
+node_modules/
+**/node_modules/
+
+# Prisma Client g**ado
+**/node_modules/.prisma/
+
+# V**iáveis de ambiente
+.env
+.env.*
+!.**v.example
+
+# Backups
+backups/
+*.d***
+
+# Builds
+dist/
+build/
+coverage***# Logs
+*.log
